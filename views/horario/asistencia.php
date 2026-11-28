@@ -188,12 +188,16 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
             </div>
 
             <?php elseif ($tieneCaj): ?>
+            <?php
+            $pctRojosProp = $p['turnos_caj'] > 0 ? round(100 * ($p['turnos_caj_rojos'] ?? 0) / $p['turnos_caj'], 1) : 0;
+            ?>
             <?= $stat('Promedio ops BCP',   number_format($p['prom_ops']??0,1) . ' ops', '#0284c7') ?>
             <?= $stat('Total ops del mes',  $p['total_ops']??0 . ' ops') ?>
             <?= $stat('Mejor turno',        ($p['max_ops']??0) . ' ops', '#d97706') ?>
             <?= $stat('Turno más bajo',     ($p['min_ops']??0) . ' ops', '#dc2626') ?>
             <?= $stat('Turnos registrados', $p['turnos_caj'] . ' turno' . ($p['turnos_caj']!=1?'s':''), '#059669') ?>
             <?= $stat('Días trabajados',    $p['dias_trabajados'] . ' día' . ($p['dias_trabajados']!=1?'s':'')) ?>
+            <?= $stat('⚠ Cuadres modificados', number_format($pctRojosProp,1) . '%', $pctRojosProp > 0 ? '#dc2626' : '#16a34a') ?>
             <div style="display:flex;justify-content:space-between;align-items:baseline;">
                 <span style="font-size:.73rem;color:#64748b;">Locales distintos</span>
                 <span style="font-size:.8rem;font-weight:700;color:#1e293b;"><?= $p['locales_distintos'] ?></span>
@@ -228,12 +232,13 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
             </div>
             <?php if (empty($tC)): ?>
             <p style="font-size:.75rem;color:#94a3b8;margin:0;">Sin datos.</p>
-            <?php else: foreach ($tC as $i => $c): ?>
+            <?php else: foreach ($tC as $i => $c): $pctRojosC = (float)($c['pct_rojos'] ?? 0); ?>
             <div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.28rem;<?= $i<count($tC)-1?'border-bottom:1px solid #f8fafc;padding-bottom:.28rem;':'' ?>">
                 <span style="font-size:.68rem;font-weight:800;color:<?= $medalColor($i) ?>;width:16px;text-align:center;flex-shrink:0;"><?= $i+1 ?></span>
                 <span style="font-size:.73rem;color:#1e293b;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?= htmlspecialchars($c['nombres']) ?>"><?= htmlspecialchars($nombre1($c['nombres'])) ?></span>
                 <span style="font-size:.73rem;font-weight:700;color:#0284c7;white-space:nowrap;"><?= number_format($c['prom_ops'],1) ?></span>
                 <span style="font-size:.65rem;color:#94a3b8;white-space:nowrap;">(<?= $c['turnos_con_datos'] ?>t)</span>
+                <span title="Cuadres modificados post-cierre" style="font-size:.65rem;font-weight:700;white-space:nowrap;color:<?= $pctRojosC > 0 ? '#dc2626' : '#16a34a' ?>;">⚠ <?= number_format($pctRojosC,1) ?>%</span>
             </div>
             <?php endforeach; endif; ?>
         </div>

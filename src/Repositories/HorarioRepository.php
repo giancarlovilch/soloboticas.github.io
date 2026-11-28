@@ -1455,6 +1455,9 @@ class HorarioRepository
             "SELECT
                 SUM(CASE WHEN rol_codigo='VENDEDORA' AND ventas_monto    IS NOT NULL THEN 1 ELSE 0 END) AS turnos_vend,
                 SUM(CASE WHEN rol_codigo='CAJERA'    AND operaciones_bcp IS NOT NULL THEN 1 ELSE 0 END) AS turnos_caj,
+                SUM(CASE WHEN rol_codigo='CAJERA' AND operaciones_bcp IS NOT NULL
+                         AND (SELECT COUNT(*) FROM auditoria_cuadre ac WHERE ac.sesion_id = sesion_caja_id) > 0
+                    THEN 1 ELSE 0 END) AS turnos_caj_rojos,
                 ROUND(AVG(CASE WHEN rol_codigo='VENDEDORA' THEN ventas_monto    END), 2) AS prom_ventas,
                 ROUND(SUM(CASE WHEN rol_codigo='VENDEDORA' THEN ventas_monto    END), 2) AS total_ventas,
                 ROUND(MAX(CASE WHEN rol_codigo='VENDEDORA' THEN ventas_monto    END), 2) AS max_ventas,
@@ -1495,7 +1498,8 @@ class HorarioRepository
             "SELECT p.nombres,
                     COUNT(*)                            AS turnos_con_datos,
                     ROUND(AVG(hr.operaciones_bcp), 1)  AS prom_ops,
-                    SUM(hr.operaciones_bcp)             AS total_ops
+                    SUM(hr.operaciones_bcp)             AS total_ops,
+                    ROUND(100 * SUM(CASE WHEN (SELECT COUNT(*) FROM auditoria_cuadre ac WHERE ac.sesion_id = hr.sesion_caja_id) > 0 THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct_rojos
              FROM horario_rendimiento hr
              INNER JOIN postulante p ON p.id_postulante = hr.postulante_id
              WHERE hr.rol_codigo       = 'CAJERA'
