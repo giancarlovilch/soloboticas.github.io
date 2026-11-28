@@ -313,13 +313,10 @@ class CajaRepository
         $sql = "SELECT sc.id_sesion, sc.estado, sc.saldo_inicial,
                        sc.fecha_operacion, sc.fecha_apertura, sc.fecha_cierre,
                        sc.conciliacion_estado, sc.conciliacion_fecha,
-                       (SELECT COUNT(*) FROM correccion_venta cv WHERE cv.sesion_id = sc.id_sesion) AS num_correcciones,
-                       (SELECT COUNT(*) FROM venta_erp_asignada vea
-                         WHERE vea.sesion_id = sc.id_sesion
-                           AND vea.fecha_cierre_erp IS NOT NULL
-                           AND vea.fecha_cierre_erp < sc.fecha_cierre) AS num_orden_incorrecto,
                        (SELECT COUNT(*) FROM venta_erp_asignada vea
                          WHERE vea.sesion_id = sc.id_sesion) AS tiene_erp,
+                       (SELECT COUNT(*) FROM auditoria_cuadre auc
+                         WHERE auc.sesion_id = sc.id_sesion) AS num_auditoria,
                        c.id_caja, c.descripcion AS caja_desc, l.id_local,
                        l.descripcion AS local_desc,
                        t.descripcion AS turno_desc,
