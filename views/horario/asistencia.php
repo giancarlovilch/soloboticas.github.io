@@ -240,7 +240,7 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
                 <span style="font-size:.73rem;color:#1e293b;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?= htmlspecialchars($c['nombres']) ?>"><?= htmlspecialchars($nombre1($c['nombres'])) ?></span>
                 <span style="font-size:.73rem;font-weight:700;color:#0284c7;white-space:nowrap;"><?= number_format($c['prom_ops'],1) ?></span>
                 <span style="font-size:.65rem;color:#94a3b8;white-space:nowrap;">(<?= $c['turnos_con_datos'] ?>t)</span>
-                <span title="Cuadres modificados post-cierre" style="font-size:.65rem;font-weight:700;white-space:nowrap;color:<?= $colorPctRojos($pctRojosC) ?>;">⚠ <?= number_format($pctRojosC,1) ?>%</span>
+                <span title="% de confiabilidad" style="font-size:.65rem;font-weight:700;white-space:nowrap;color:<?= $colorPctRojos($pctRojosC) ?>;">⚠ <?= number_format($pctRojosC,1) ?>%</span>
             </div>
             <?php endforeach; endif; ?>
         </div>
