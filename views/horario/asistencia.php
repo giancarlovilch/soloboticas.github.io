@@ -162,6 +162,8 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
              </div>";
         $nombre1 = fn($nombre) => implode(' ', array_slice(explode(' ', $nombre), 0, 2));
         $medalColor = fn($i) => $i===0?'#d97706':($i===1?'#94a3b8':($i===2?'#b45309':'#cbd5e1'));
+        // Escala del % de cuadres modificados: 0-30 verde, 31-50 naranja, 51+ rojo.
+        $colorPctRojos = fn($pct) => $pct > 50 ? '#dc2626' : ($pct > 30 ? '#d97706' : '#16a34a');
         ?>
 
         <!-- Mi resumen -->
@@ -197,7 +199,7 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
             <?= $stat('Turno más bajo',     ($p['min_ops']??0) . ' ops', '#dc2626') ?>
             <?= $stat('Turnos registrados', $p['turnos_caj'] . ' turno' . ($p['turnos_caj']!=1?'s':''), '#059669') ?>
             <?= $stat('Días trabajados',    $p['dias_trabajados'] . ' día' . ($p['dias_trabajados']!=1?'s':'')) ?>
-            <?= $stat('⚠ Cuadres modificados', number_format($pctRojosProp,1) . '%', $pctRojosProp > 0 ? '#dc2626' : '#16a34a') ?>
+            <?= $stat('⚠ Cuadres modificados', number_format($pctRojosProp,1) . '%', $colorPctRojos($pctRojosProp)) ?>
             <div style="display:flex;justify-content:space-between;align-items:baseline;">
                 <span style="font-size:.73rem;color:#64748b;">Locales distintos</span>
                 <span style="font-size:.8rem;font-weight:700;color:#1e293b;"><?= $p['locales_distintos'] ?></span>
@@ -238,7 +240,7 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
                 <span style="font-size:.73rem;color:#1e293b;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?= htmlspecialchars($c['nombres']) ?>"><?= htmlspecialchars($nombre1($c['nombres'])) ?></span>
                 <span style="font-size:.73rem;font-weight:700;color:#0284c7;white-space:nowrap;"><?= number_format($c['prom_ops'],1) ?></span>
                 <span style="font-size:.65rem;color:#94a3b8;white-space:nowrap;">(<?= $c['turnos_con_datos'] ?>t)</span>
-                <span title="Cuadres modificados post-cierre" style="font-size:.65rem;font-weight:700;white-space:nowrap;color:<?= $pctRojosC > 0 ? '#dc2626' : '#16a34a' ?>;">⚠ <?= number_format($pctRojosC,1) ?>%</span>
+                <span title="Cuadres modificados post-cierre" style="font-size:.65rem;font-weight:700;white-space:nowrap;color:<?= $colorPctRojos($pctRojosC) ?>;">⚠ <?= number_format($pctRojosC,1) ?>%</span>
             </div>
             <?php endforeach; endif; ?>
         </div>
