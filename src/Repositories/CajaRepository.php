@@ -117,24 +117,32 @@ class CajaRepository
     // Un ajuste de cierre (rectificación) ya modifica saldo_proximo_dia directamente.
     public function getSaldoBase(int $cajaId, int $excluirSesionId = 0): float
     {
-        // excluirSesionId evita que una sesion se tome a si misma como su
-        // propio predecesor -- pasa si calcularYGuardarCuadre() se llama
-        // DOS VECES para la misma sesion (ej. el boton "Actualizar" sobre
-        // una sesion que el cierre automatico ya habia calculado antes):
-        // para la segunda llamada, esta sesion ya quedo 'CERRADA' con su
-        // propio saldo_proximo_dia guardado, y sin este filtro calificaria
-        // como "la ultima caja cerrada" de si misma.
+        // excluirSesionId es la sesion que se esta (re)calculando -- su
+        // predecesor real es el ultimo cierre con id MENOR al suyo, nunca
+        // "la ultima caja cerrada hoy". Si solo se excluyera por != (sin
+        // tope de id), recalcular una sesion vieja mucho despues de su fecha
+        // (ej. el boton "Actualizar" emparejando una venta atrasada, o una
+        // correccion de admin semanas despues) le haria heredar el saldo de
+        // sesiones que en su momento ni existian -- esto corrompio la
+        // sesion 1903 el 29/11/2026 cuando una venta de SOFTPHARMA del
+        // 09/11/2026 se emparejo tarde y recalculo el cuadre.
+        $params = ['cid' => $cajaId];
+        $tope   = '';
+        if ($excluirSesionId > 0) {
+            $tope = 'AND sc.id_sesion < :excluir';
+            $params['excluir'] = $excluirSesionId;
+        }
         $stmt = $this->db->prepare(
             "SELECT dc.saldo_proximo_dia
              FROM sesion_caja sc
              INNER JOIN detalle_cuadre dc ON sc.id_sesion = dc.sesion_id
              WHERE sc.caja_id = :cid
                AND sc.estado IN ('APROBADA','CERRADA')
-               AND sc.id_sesion != :excluir
+               {$tope}
              ORDER BY sc.id_sesion DESC
              LIMIT 1"
         );
-        $stmt->execute(['cid' => $cajaId, 'excluir' => $excluirSesionId]);
+        $stmt->execute($params);
         return (float)($stmt->fetchColumn() ?? 0);
     }
 
