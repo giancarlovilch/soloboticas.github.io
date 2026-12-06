@@ -194,9 +194,6 @@ body { font-family: 'Inter', -apple-system, sans-serif; background: var(--cj-bg)
 .bcp-ops-box--seguros { background: #eff6ff; border-color: #bfdbfe; }
 .bcp-ops-box--seguros label { color: #2563eb; }
 
-.bcp-ops-box--tarjetas { background: #fdf4ff; border-color: #f0abfc; }
-.bcp-ops-box--tarjetas label { color: #a21caf; }
-
 .bcp-ops-hint { font-size: 0.62rem; font-weight: 500; text-transform: none; color: var(--cj-muted); line-height: 1.2; }
 
 .bcp-ops-warning {

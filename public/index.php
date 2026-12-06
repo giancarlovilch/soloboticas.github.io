@@ -302,6 +302,7 @@ $router->post('/admin/api/tasa-roja/agregar',              [AdminController::cla
 $router->post('/admin/api/tasa-roja/{id}/eliminar',        [AdminController::class, 'eliminarTasaRoja']);
 $router->post('/admin/api/tarifa-base/agregar',      [AdminController::class, 'addTarifaBase']);
 $router->post('/admin/api/tarifa-base/{id}/eliminar',[AdminController::class, 'eliminarTarifaBase']);
+$router->post('/admin/api/equivalencia-seguro-bcp/actualizar', [AdminController::class, 'actualizarEquivSeguroBcp']);
 $router->post('/admin/api/bono/agregar',                   [AdminController::class, 'addBono']);
 $router->post('/admin/api/bono/{id}/eliminar',             [AdminController::class, 'eliminarBono']);
 $router->post('/admin/api/bono-estudio/agregar',           [AdminController::class, 'addBonoEstudio']);

@@ -501,7 +501,6 @@ $difBd    = abs($difActual) <= 0.01 ? '#a7f3d0'  : ($difActual > 0 ? '#93c5fd'  
                     $opSalActual = (int)($dc['oper_salida_bcp']   ?? 0);
                     $opOtrActual = (int)($dc['oper_otros_bcp']    ?? 0);
                     $opSegActual = (int)($dc['oper_seguros_bcp']  ?? 0);
-                    $opTarActual = (int)($dc['oper_tarjetas_bcp'] ?? 0);
                     ?>
                     <hr class="sec-divider" style="margin:.9rem 0 .6rem;">
                     <div>
@@ -526,14 +525,9 @@ $difBd    = abs($difActual) <= 0.01 ? '#a7f3d0'  : ($difActual > 0 ? '#93c5fd'  
                             </div>
                             <div style="display:flex;gap:.5rem;">
                                 <div style="display:flex;flex-direction:column;gap:.2rem;background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:7px;padding:.35rem .5rem;">
-                                    <label style="font-size:.62rem;font-weight:700;text-transform:uppercase;color:#2563eb;">Seguros <span style="font-weight:500;text-transform:none;">(1=50)</span></label>
+                                    <label style="font-size:.62rem;font-weight:700;text-transform:uppercase;color:#2563eb;">Seguros <span style="font-weight:500;text-transform:none;">(1=<?= (int)($equivSeguro ?? 30) ?>)</span></label>
                                     <input type="number" min="0" step="1" id="bcpSegurosInput" value="<?= $opSegActual ?>"
                                            style="width:60px;padding:.2rem .3rem;border:1px solid #bfdbfe;border-radius:5px;font-size:.85rem;font-weight:700;text-align:center;font-family:inherit;outline:none;background:#fff;">
-                                </div>
-                                <div style="display:flex;flex-direction:column;gap:.2rem;background:#fdf4ff;border:1.5px solid #f0abfc;border-radius:7px;padding:.35rem .5rem;">
-                                    <label style="font-size:.62rem;font-weight:700;text-transform:uppercase;color:#a21caf;">Tarjetas <span style="font-weight:500;text-transform:none;">(1=200)</span></label>
-                                    <input type="number" min="0" step="1" id="bcpTarjetasInput" value="<?= $opTarActual ?>"
-                                           style="width:60px;padding:.2rem .3rem;border:1px solid #f0abfc;border-radius:5px;font-size:.85rem;font-weight:700;text-align:center;font-family:inherit;outline:none;background:#fff;">
                                 </div>
                             </div>
                         </div>
@@ -1924,6 +1918,7 @@ $difBd    = abs($difActual) <= 0.01 ? '#a7f3d0'  : ($difActual > 0 ? '#93c5fd'  
 const BASE       = '<?= $basePath ?>';
 const INC_ID     = <?= $incidencia['id_incidencia'] ?>;
 const SESION_ID  = <?= $sesionId ?>;
+const EQUIV_SEGURO_BCP = <?= (int)($equivSeguro ?? 30) ?>;
 const PENDIENTE  = <?= $pendienteEfectivo ?>;  // diferencia efectiva actual
 const ORIGINAL   = <?= $original ?>;
 const CAJERA     = <?= json_encode($cajera) ?>;
@@ -2122,8 +2117,7 @@ async function guardarNumBcp() {
     const total    = parseInt(document.getElementById('bcpTotalInput').value, 10);
     const otros    = parseInt(document.getElementById('bcpOtrosInput').value, 10);
     const seguros  = parseInt(document.getElementById('bcpSegurosInput').value, 10) || 0;
-    const tarjetas = parseInt(document.getElementById('bcpTarjetasInput').value, 10) || 0;
-    if ([total, otros, seguros, tarjetas].some(v => isNaN(v) || v < 0)) {
+    if ([total, otros, seguros].some(v => isNaN(v) || v < 0)) {
         mostrarAlerta('bcpAlert', 'Valor inválido', 'err');
         return;
     }
@@ -2131,10 +2125,10 @@ async function guardarNumBcp() {
     try {
         await apiPost(`${BASE}/caja/api/sesion/${SESION_ID}/num-ops-bcp`, {
             oper_ingresos_bcp: monetario, oper_salida_bcp: 0, oper_otros_bcp: otros,
-            oper_seguros_bcp: seguros, oper_tarjetas_bcp: tarjetas,
+            oper_seguros_bcp: seguros,
         });
         mostrarAlerta('bcpAlert', '✓ Actualizado', 'ok');
-        document.getElementById('numBcpActual').textContent = monetario + (seguros * 50) + (tarjetas * 200);
+        document.getElementById('numBcpActual').textContent = monetario + (seguros * EQUIV_SEGURO_BCP);
         setTimeout(() => location.reload(), 900);
     } catch(e) {
         mostrarAlerta('bcpAlert', e.message, 'err');

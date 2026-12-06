@@ -149,6 +149,7 @@ class CajaController extends Controller
         $staff        = $this->repo->getStaffActivo();
         $tiposEgreso  = $this->repo->getTiposEgreso();
         $modos        = $this->repo->getModosPago();
+        $equivSeguro  = $this->repo->getEquivSeguroBcp();
 
         // Filtrar locales y turnos según horario de hoy (solo si no es admin)
         require_once __DIR__ . '/../Repositories/HorarioRepository.php';
@@ -201,6 +202,7 @@ class CajaController extends Controller
         $staff       = $this->repo->getStaffActivo();
         $tiposEgreso = $this->repo->getTiposEgreso();
         $modos       = $this->repo->getModosPago();
+        $equivSeguro = $this->repo->getEquivSeguroBcp();
         $gastos      = $this->repo->getGastosSesion($id);
 
         // Vales SoloBank disponibles para seleccionar
@@ -719,6 +721,8 @@ class CajaController extends Controller
 
         // Registro de accesos (empadronamiento)
         $visitas = $this->repo->getVisitas($id);
+
+        $equivSeguro = $this->repo->getEquivSeguroBcp();
 
         require_once __DIR__ . '/../../views/caja/reporte.php';
     }
@@ -1286,9 +1290,7 @@ class CajaController extends Controller
 
         $this->repo->updateNumOperacionesBcp($id, $opIngresos, $opSalida, $opOtros, $postulanteId, $opSeguros, $opTarjetas);
         $this->success('Operaciones BCP actualizadas', [
-            'num_operaciones_bcp' => $opIngresos + $opSalida
-                + ($opSeguros  * \CajaRepository::EQUIV_SEGURO_BCP)
-                + ($opTarjetas * \CajaRepository::EQUIV_TARJETA_BCP),
+            'num_operaciones_bcp' => $opIngresos + $opSalida + ($opSeguros * $this->repo->getEquivSeguroBcp()),
             'oper_ingresos_bcp'   => $opIngresos,
             'oper_salida_bcp'     => $opSalida,
             'oper_otros_bcp'      => $opOtros,

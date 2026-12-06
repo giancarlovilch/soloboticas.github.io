@@ -5,15 +5,67 @@ require_once __DIR__ . '/TerminalPosRepository.php';
 
 class CajaRepository
 {
-    // Equivalencia de venta de productos BBVA en "operaciones" para el bono del agente.
-    public const EQUIV_SEGURO_BCP  = 50;
-    public const EQUIV_TARJETA_BCP = 200;
+    // Equivalencia de venta de seguros en "operaciones" para el bono del agente
+    // BCP. Se guarda en configuracion_caja (editable desde Admin → Bonos) porque
+    // aplica retroactivamente a TODA la base, no solo a sesiones nuevas -- por
+    // eso no tiene fecha_vigencia como tarifa_base_rol/configuracion_bono. La
+    // venta de tarjetas dejó de contar como operaciones (antes 1 tarjeta = 200).
+    private const DEFAULT_EQUIV_SEGURO_BCP = 30;
 
     private PDO $db;
 
     public function __construct()
     {
         $this->db = Database::getConnection();
+    }
+
+    public function getEquivSeguroBcp(): float
+    {
+        try {
+            $v = $this->db->query(
+                "SELECT valor FROM configuracion_caja WHERE clave = 'EQUIV_SEGURO_BCP'"
+            )->fetchColumn();
+            return $v !== false ? (float)$v : self::DEFAULT_EQUIV_SEGURO_BCP;
+        } catch (\PDOException) {
+            return self::DEFAULT_EQUIV_SEGURO_BCP;
+        }
+    }
+
+    /** Cambia la equivalencia y recalcula TODO el historial (pasado y futuro) con el valor nuevo. */
+    public function setEquivSeguroBcp(float $valor, int $postulanteId): void
+    {
+        $this->db->prepare(
+            "INSERT INTO configuracion_caja (clave, valor, actualizado_por)
+                 VALUES ('EQUIV_SEGURO_BCP', :v, :p)
+             ON DUPLICATE KEY UPDATE valor = :v2, actualizado_por = :p2, actualizado_en = NOW()"
+        )->execute(['v' => $valor, 'p' => $postulanteId, 'v2' => $valor, 'p2' => $postulanteId]);
+
+        $this->recomputarOperacionesBcpHistoricas();
+    }
+
+    /** Recalcula num_operaciones_bcp de TODAS las sesiones con la equivalencia vigente. */
+    public function recomputarOperacionesBcpHistoricas(): int
+    {
+        $equiv = $this->getEquivSeguroBcp();
+        $stmt  = $this->db->prepare(
+            "UPDATE detalle_cuadre SET num_operaciones_bcp =
+                COALESCE(oper_ingresos_bcp, 0) + COALESCE(oper_salida_bcp, 0)
+                + COALESCE(oper_seguros_bcp, 0) * :eq
+             WHERE num_operaciones_bcp IS NOT NULL"
+        );
+        $stmt->execute(['eq' => $equiv]);
+        $afectadas = $stmt->rowCount();
+
+        // horario_rendimiento.operaciones_bcp es una copia (ver registrarRendimientoCajera) --
+        // hay que resincronizarla o el ranking/bono de /horario/asistencia quedaría desfasado.
+        $this->db->exec(
+            "UPDATE horario_rendimiento hr
+             INNER JOIN detalle_cuadre dc ON dc.sesion_id = hr.sesion_caja_id
+             SET hr.operaciones_bcp = dc.num_operaciones_bcp
+             WHERE hr.rol_codigo = 'CAJERA'"
+        );
+
+        return $afectadas;
     }
 
     // ── Catálogos ──────────────────────────────────────────
@@ -439,16 +491,14 @@ class CajaRepository
 
         // Operaciones BCP divididas: solo ingresos + salida cuentan para el bono/ranking
         // (num_operaciones_bcp se sigue derivando de estas dos, "otros" queda solo como registro).
-        // Venta de seguros y tarjetas suman su equivalencia en operaciones (así lo exige BBVA
-        // para el cálculo del bono del agente: 1 seguro = 50 ops, 1 tarjeta = 200 ops).
+        // Venta de seguros suma su equivalencia en operaciones (así lo exige BBVA para el
+        // cálculo del bono del agente). La venta de tarjetas ya NO suma (ver getEquivSeguroBcp).
         $opIngresos = $int($activos['oper_ingresos_bcp'] ?? null);
         $opSalida   = $int($activos['oper_salida_bcp']   ?? null);
         $opOtros    = $int($activos['oper_otros_bcp']    ?? null);
         $opSeguros  = $int($activos['oper_seguros_bcp']  ?? null);
         $opTarjetas = $int($activos['oper_tarjetas_bcp'] ?? null);
-        $numOps     = $opIngresos + $opSalida
-                    + ($opSeguros  * self::EQUIV_SEGURO_BCP)
-                    + ($opTarjetas * self::EQUIV_TARJETA_BCP);
+        $numOps     = $opIngresos + $opSalida + ($opSeguros * $this->getEquivSeguroBcp());
 
         $sql = "INSERT INTO detalle_cuadre
                     (sesion_id, monto_caja_exterior, monto_monedas, monto_billetes_caja,
@@ -2334,9 +2384,7 @@ class CajaRepository
         $prev = $old->fetch();
         if (!$prev) return;
 
-        $numOps = $opIngresos + $opSalida
-                + ($opSeguros  * self::EQUIV_SEGURO_BCP)
-                + ($opTarjetas * self::EQUIV_TARJETA_BCP);
+        $numOps = $opIngresos + $opSalida + ($opSeguros * $this->getEquivSeguroBcp());
 
         $this->audit($sesionId, $postulanteId, 'CONTEO_MODIFICADO', 'operaciones_bcp',
             sprintf('ingresos %d, salida %d, otros %d, seguros %d, tarjetas %d (total %d)',

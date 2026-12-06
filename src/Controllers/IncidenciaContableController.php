@@ -217,6 +217,8 @@ class IncidenciaContableController extends Controller
         // Turnos disponibles, para que el admin pueda corregir fecha/turno del cuadre
         $turnos = $cajaRepo->getTurnos();
 
+        $equivSeguro = $cajaRepo->getEquivSeguroBcp();
+
         require_once __DIR__ . '/../../views/incidencias/detalle.php';
     }
 

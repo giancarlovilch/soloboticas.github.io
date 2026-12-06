@@ -560,7 +560,9 @@ class AdminController extends Controller
                      ORDER BY be.fecha_vigencia DESC, be.tipo_id, be.avanzado"
                 )->fetchAll();
             } catch (\Exception $e) { $bonosEst = []; }
-            $bonosDatos = compact('tarifas','bonosV','bonosOps','bonosEst');
+            require_once __DIR__ . '/../Repositories/CajaRepository.php';
+            $equivSeguroBcp = (new CajaRepository())->getEquivSeguroBcp();
+            $bonosDatos = compact('tarifas','bonosV','bonosOps','bonosEst','equivSeguroBcp');
         }
 
         // Datos para la página de supervisores
@@ -829,6 +831,28 @@ class AdminController extends Controller
             "INSERT INTO tarifa_base_rol (rol_codigo, monto, fecha_vigencia) VALUES (:rol, :monto, :fecha)"
         )->execute(['rol' => $rol, 'monto' => $monto, 'fecha' => $fecha]);
         $this->success('Tarifa agregada.');
+    }
+
+    /**
+     * POST /admin/api/equivalencia-seguro-bcp/actualizar
+     * A diferencia de tarifa_base_rol/configuracion_bono (que tienen fecha_vigencia
+     * y no tocan el pasado), esta equivalencia es un único valor global: cambiarla
+     * recalcula num_operaciones_bcp de TODO el historial (pasado, presente y futuro).
+     */
+    public function actualizarEquivSeguroBcp(): void
+    {
+        $this->middlewareAdmin();
+        $data  = $this->getAllInput();
+        $valor = (float)($data['valor'] ?? -1);
+        if ($valor <= 0) { $this->error('Ingresa un valor mayor a 0', 422); return; }
+
+        require_once __DIR__ . '/../Repositories/CajaRepository.php';
+        $repo      = new CajaRepository();
+        $repo->setEquivSeguroBcp($valor, (int)($_SESSION['user_id'] ?? 0));
+
+        $this->success("Equivalencia actualizada a {$valor} operaciones por seguro.", [
+            'valor' => $valor,
+        ]);
     }
 
     /** POST /admin/api/tarea-limpieza/agregar */

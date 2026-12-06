@@ -22,6 +22,7 @@ $agrupar = function(array $rows): array {
 $gruposV   = $agrupar($bonosV);
 $gruposOps = $agrupar($bonosOps);
 $hoy = date('Y-m-d');
+$equivSeguroBcp = $equivSeguroBcp ?? 30;
 ?>
 <style>
 .bn-section  { margin-bottom:2rem; }
@@ -153,6 +154,29 @@ $hoy = date('Y-m-d');
         <?php endif; ?>
         <?php echo renderFormBono('VENTAS'); ?>
         <div id="msgBonoV" class="bn-msg"></div>
+    </div>
+
+    <!-- ── Equivalencia de operaciones BCP ──────────── -->
+    <div class="bn-section">
+        <p class="bn-title">Equivalencia de operaciones BCP</p>
+        <div class="bn-card">
+            <p style="font-size:.78rem;color:#475569;margin:0 0 .75rem;">
+                Por cada seguro vendido, se suman estas operaciones al total del turno
+                (para el ranking y el bono de operaciones). La venta de tarjetas ya no
+                suma operaciones. <strong>Al guardar, se recalcula el historial completo</strong>
+                — sesiones pasadas, de hoy y futuras — con el valor nuevo.
+            </p>
+            <div class="bn-add-form">
+                <div style="min-width:160px;flex:1;">
+                    <label>Operaciones por seguro</label>
+                    <input type="number" id="equivSeguroInput" min="1" step="1" value="<?= (int)$equivSeguroBcp ?>">
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                    <button class="asist-btn asist-btn--primary" onclick="actualizarEquivSeguro()" style="white-space:nowrap;">+ Guardar</button>
+                </div>
+            </div>
+            <div id="msgEquivSeguro" class="bn-msg"></div>
+        </div>
     </div>
 
     <!-- ── Bonos por operaciones BCP ────────────────── -->
@@ -349,6 +373,17 @@ async function delTarifa(id) {
     const res = await r.json();
     if (res.success) { document.getElementById(`trf-${id}`)?.remove(); showMsg('msgTarifa', res.message, true); }
     else showMsg('msgTarifa', res.message || 'Error.', false);
+}
+
+async function actualizarEquivSeguro() {
+    const valor = document.getElementById('equivSeguroInput').value;
+    if (!confirm('Esto recalcula el historial completo de operaciones BCP (pasado y futuro) con el valor nuevo. ¿Continuar?')) return;
+    const r   = await fetch(apiUrl('/admin/api/equivalencia-seguro-bcp/actualizar'), {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ valor })
+    });
+    const res = await r.json();
+    if (res.success) { showMsg('msgEquivSeguro', res.message, true); setTimeout(() => location.reload(), 1200); }
+    else showMsg('msgEquivSeguro', res.message || 'Error.', false);
 }
 
 async function addBono(tipo, suf) {

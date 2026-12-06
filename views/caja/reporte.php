@@ -349,16 +349,14 @@ $totalCorrecciones = count($rectifs ?? []) + count($ajustesEsperado ?? []) + cou
                 $rTotal  = (int)($detalle['oper_ingresos_bcp'] ?? 0) + (int)($detalle['oper_salida_bcp'] ?? 0) + (int)($detalle['oper_otros_bcp'] ?? 0);
                 $rOtros  = (int)($detalle['oper_otros_bcp']    ?? 0);
                 $rSeg    = (int)($detalle['oper_seguros_bcp']  ?? 0);
-                $rTar    = (int)($detalle['oper_tarjetas_bcp'] ?? 0);
             ?>
             <p style="margin-top:.4rem;font-size:0.82rem;color:#64748b;">
                 Operaciones BCP realizadas: <strong><?= (int)$detalle['num_operaciones_bcp'] ?></strong>
-                <?php if ($rSeg > 0 || $rTar > 0): ?>
+                <?php if ($rSeg > 0): ?>
                 <br><small style="color:#94a3b8;">
                     Resumen — Total: <strong><?= $rTotal ?></strong>
                     · Otros: <strong><?= $rOtros ?></strong>
-                    · Seguros: <strong><?= $rSeg ?></strong> (×50)
-                    · Tarjetas: <strong><?= $rTar ?></strong> (×200)
+                    · Seguros: <strong><?= $rSeg ?></strong> (×<?= (int)($equivSeguro ?? 30) ?>)
                 </small>
                 <?php endif; ?>
             </p>
