@@ -474,6 +474,33 @@ class CajaRepository
         )->fetchAll();
     }
 
+    /**
+     * Neto ya aplicado DIRECTAMENTE (fuera del conteo) al saldo base de esta sesión vía
+     * confirmarRetiroKgyrForzado()/confirmarIngresoKgyrForzado() -- esas funciones restan/suman
+     * el monto a saldo_proximo_dia/saldo_proxima_efectivo sin tocar el conteo físico. Si después
+     * se recalcula el saldo base desde el conteo (corrección de conteo, reintento de guardado),
+     * hay que volver a sumar este neto o ese ajuste directo queda borrado -- esto fue justo lo
+     * que pasó con la sesión 2121 (caja 7): un retiro de S/10,000 aplicado directo el 05/12/2026
+     * desapareció del saldo base al corregir el conteo el 07/12/2026, generando un faltante
+     * fantasma de ~S/10,000 en la sesión siguiente (2166).
+     */
+    private function getAjusteDirectoAplicado(int $sesionId): float
+    {
+        $ret = $this->db->prepare(
+            "SELECT COALESCE(SUM(monto),0) FROM retiro_kgyr
+             WHERE sesion_base_ajustada_id = :sid AND estado = 'APLICADO_DIRECTO'"
+        );
+        $ret->execute(['sid' => $sesionId]);
+
+        $ing = $this->db->prepare(
+            "SELECT COALESCE(SUM(monto),0) FROM ingreso_kgyr
+             WHERE sesion_base_ajustada_id = :sid AND estado = 'APLICADO_DIRECTO'"
+        );
+        $ing->execute(['sid' => $sesionId]);
+
+        return round((float)$ing->fetchColumn() - (float)$ret->fetchColumn(), 2);
+    }
+
     // ── Detalle cuadre — activos físicos (LO QUE ES) ──────
     // LO QUE ES = efectivo físico + saldo agente BCP.
     // Este total se convierte en la base del día siguiente.
@@ -488,6 +515,10 @@ class CajaRepository
         $loQueEs = $d($activos['caja_exterior']) + $d($activos['monedas'])
                  + $d($activos['billetes'])      + $d($activos['caja_fuerte'])
                  + $d($activos['agente_bcp']);
+
+        // La base que se propaga al día siguiente debe conservar cualquier ajuste
+        // directo (retiro/ingreso KGyR) ya aplicado a esta sesión -- no solo el conteo.
+        $baseProximoDia = round($loQueEs + $this->getAjusteDirectoAplicado($sesionId), 2);
 
         // Operaciones BCP divididas: solo ingresos + salida cuentan para el bono/ranking
         // (num_operaciones_bcp se sigue derivando de estas dos, "otros" queda solo como registro).
@@ -524,8 +555,8 @@ class CajaRepository
             'fut'  => $d($activos['caja_fuerte']),
             'agb'  => $d($activos['agente_bcp']),
             'tef'  => $loQueEs,
-            'spef' => $loQueEs,
-            'spd'  => $loQueEs, // base día siguiente = LO QUE ES (físico + BCP agente)
+            'spef' => $baseProximoDia,
+            'spd'  => $baseProximoDia, // base día siguiente = LO QUE ES + ajuste directo ya aplicado
         ]);
 
         // Guardar número de operaciones BCP (columnas opcionales)
@@ -2320,9 +2351,17 @@ class CajaRepository
         }
 
         $nuevoEfectivo = round($exterior + $monedas + $billetesCaja + $billetesFuerte + $agenteBcp, 2);
-        $proxEfectivo  = round($exterior + $monedas + $billetesCaja + $billetesFuerte, 2);
+
+        // La base que se propaga al día siguiente debe conservar cualquier retiro/ingreso KGyR
+        // ya aplicado DIRECTAMENTE a esta sesión (ver getAjusteDirectoAplicado) -- si no, corregir
+        // el conteo después de ese ajuste lo borra sin querer.
+        $ajusteDirecto = $this->getAjusteDirectoAplicado($sesionId);
+        $proxEfectivo  = round($exterior + $monedas + $billetesCaja + $billetesFuerte + $ajusteDirecto, 2);
+        $proximo       = round($nuevoEfectivo + $ajusteDirecto, 2);
 
         // Fetch expected to compute diferencia and resultado here (avoids repeating :efe in SQL)
+        // (el ajuste directo no participa acá: no afecta lo contado ni lo esperado de ESTA sesión,
+        // solo la base que hereda la siguiente -- igual que recalcularDiferenciaCompleta()).
         $esperado  = round((float)($prev['total_esperado_sistema'] ?? 0), 2);
         $diferencia = round($nuevoEfectivo - $esperado, 2);
         $resultado  = abs($diferencia) < 0.01 ? 'CONSISTENTE' : ($diferencia > 0 ? 'SOBRANTE' : 'FALTANTE');
@@ -2352,7 +2391,7 @@ class CajaRepository
             'efe2'     => $nuevoEfectivo,
             'prox_ef'  => $proxEfectivo,
             'prox_age' => $agenteBcp,
-            'proximo'  => $nuevoEfectivo,
+            'proximo'  => $proximo,
             'dif'      => $diferencia,
             'res'      => $resultado,
             'sid'      => $sesionId,
