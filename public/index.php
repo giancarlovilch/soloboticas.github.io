@@ -51,6 +51,7 @@ require_once __DIR__ . '/../src/Controllers/CajaController.php';
 require_once __DIR__ . '/../src/Controllers/HorarioController.php';
 require_once __DIR__ . '/../src/Controllers/IncidenciaContableController.php';
 require_once __DIR__ . '/../src/Controllers/TerminalPosController.php';
+require_once __DIR__ . '/../src/Controllers/CertificadoLaboralController.php';
 
 /**
  * Lógica para detección de rutas y Base Path
@@ -87,6 +88,7 @@ $router->post('/postulantes/check-dni', [PostulanteController::class, 'checkDni'
 $router->post('/postulantes/validate-access', [PostulanteController::class, 'validateAccess']);
 $router->post('/postulaciones',        [PostulanteController::class, 'apply']);
 $router->get('/postulaciones/{dni}',   [PostulanteController::class, 'getApplicationView']);
+$router->get('/certificados/{codigo}', [CertificadoLaboralController::class, 'verificar']);
 $router->post('/postulantes/foto',     [PostulanteController::class, 'uploadFoto']);
 
 // --- AUTENTICACIÓN ---
@@ -303,6 +305,9 @@ $router->post('/admin/api/tasa-roja/{id}/eliminar',        [AdminController::cla
 $router->post('/admin/api/tarifa-base/agregar',      [AdminController::class, 'addTarifaBase']);
 $router->post('/admin/api/tarifa-base/{id}/eliminar',[AdminController::class, 'eliminarTarifaBase']);
 $router->post('/admin/api/equivalencia-seguro-bcp/actualizar', [AdminController::class, 'actualizarEquivSeguroBcp']);
+$router->post('/admin/api/certificado/crear',            [CertificadoLaboralController::class, 'apiCrear']);
+$router->post('/admin/api/certificado/{id}/archivo',      [CertificadoLaboralController::class, 'apiSubirArchivo']);
+$router->post('/admin/api/certificado/{id}/eliminar',     [CertificadoLaboralController::class, 'apiEliminar']);
 $router->post('/admin/api/bono/agregar',                   [AdminController::class, 'addBono']);
 $router->post('/admin/api/bono/{id}/eliminar',             [AdminController::class, 'eliminarBono']);
 $router->post('/admin/api/bono-estudio/agregar',           [AdminController::class, 'addBonoEstudio']);

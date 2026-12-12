@@ -16,6 +16,7 @@ $navActive = [
     'encuesta-bcp'=> ($page === 'encuesta-bcp'),
     'penalidades' => ($page === 'penalidades'),
     'documentos'  => ($page === 'documentos'),
+    'certificados'=> ($page === 'certificados'),
 ];
 ?>
 
@@ -262,6 +263,13 @@ $navActive = [
                     </a>
                 </li>
 
+                <li class="list__item <?= $navActive['certificados'] ? 'list__item--active' : '' ?>">
+                    <a href="?page=certificados" class="list__button">
+                        <img src="<?= $basePath ?>/assets/img/icons/sales.svg" class="list__img">
+                        <span class="nav__link">Certificados de Trabajo</span>
+                    </a>
+                </li>
+
                 <li class="list__item <?= ($page === 'softpharma-usuarios') ? 'list__item--active' : '' ?>">
                     <a href="?page=softpharma-usuarios" class="list__button">
                         <img src="<?= $basePath ?>/assets/img/icons/sales.svg" class="list__img">
@@ -315,6 +323,9 @@ $navActive = [
                         break;
                     case 'bonos':
                         require_once __DIR__ . '/bonos_lista.php';
+                        break;
+                    case 'certificados':
+                        require_once __DIR__ . '/certificados_lista.php';
                         break;
                     case 'supervisores':
                         require_once __DIR__ . '/supervisores_lista.php';

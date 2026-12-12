@@ -565,6 +565,20 @@ class AdminController extends Controller
             $bonosDatos = compact('tarifas','bonosV','bonosOps','bonosEst','equivSeguroBcp');
         }
 
+        // Datos para la página de certificados de trabajo
+        $certificadosDatos = null;
+        if ($page === 'certificados') {
+            require_once __DIR__ . '/../Core/Database.php';
+            require_once __DIR__ . '/../Repositories/CertificadoLaboralRepository.php';
+            $db = \Database::getConnection();
+            $certificados  = (new CertificadoLaboralRepository())->getTodos();
+            $trabajadores  = $db->query(
+                "SELECT id_postulante AS id, CONCAT(nombres, ' ', apellidos) AS nombre_completo
+                 FROM postulante ORDER BY nombres, apellidos"
+            )->fetchAll();
+            $certificadosDatos = compact('certificados', 'trabajadores');
+        }
+
         // Datos para la página de supervisores
         $supervisoresDatos = null;
         if ($page === 'supervisores') {
