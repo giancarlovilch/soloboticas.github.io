@@ -17,6 +17,16 @@ $estadoAplicacion = function (array $t): array {
     if ($aplicadaOrigen || $aplicadaDestino) return ['label' => 'APLICADA PARCIAL', 'tag' => 'pend'];
     return ['label' => 'POR APLICAR', 'tag' => 'pend'];
 };
+
+// Suma de saldo base de TODAS las cajas/locales -- límite para no dejar mucho
+// efectivo acumulado en la empresa. < 200k rojo, 200k-225k naranja,
+// 225k-250k verde, > 250k azul marino.
+$totalSaldoBase = array_sum(array_map(fn($s) => (float)($s['saldo_proximo_dia'] ?? 0), $saldos));
+$colorSaldoBase = $totalSaldoBase < 200000
+    ? '#dc2626'
+    : ($totalSaldoBase < 225000
+        ? '#f59e0b'
+        : ($totalSaldoBase < 250000 ? '#16a34a' : '#1e3a8a'));
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -33,6 +43,8 @@ $estadoAplicacion = function (array $t): array {
             text-transform:uppercase;letter-spacing:.06em;color:#64748b;border-bottom:2px solid #e2e8f0;white-space:nowrap; }
         .tr-saldo-table td { padding:.55rem .8rem;border-bottom:1px solid #f1f5f9;vertical-align:middle; }
         .tr-saldo-table tr:last-child td { border-bottom:none; }
+        .tr-saldo-total td { background:#f8fafc;border-top:2px solid #e2e8f0;border-bottom:none;
+            font-size:.78rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.04em; }
         .tr-tag { display:inline-block;font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:12px;white-space:nowrap; }
         .tr-tag--pend { background:#fef9c3;color:#92400e; }
         .tr-tag--conf { background:#d1fae5;color:#065f46; }
@@ -165,6 +177,16 @@ $estadoAplicacion = function (array $t): array {
                 </tr>
                 <?php endforeach; ?>
                 </tbody>
+                <tfoot>
+                    <tr class="tr-saldo-total">
+                        <td colspan="2">Total — todos los locales</td>
+                        <td colspan="3">
+                            <span style="font-weight:800;font-size:.95rem;font-variant-numeric:tabular-nums;color:<?= $colorSaldoBase ?>;">
+                                S/ <?= number_format($totalSaldoBase, 2) ?>
+                            </span>
+                        </td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
     </section>
