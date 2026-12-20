@@ -1842,73 +1842,38 @@ class CajaRepository
         $detalle = $dc->fetch() ?? [];
 
         $efectivo_fisico  = (float)($detalle['total_efectivo_contado'] ?? 0); // = LO QUE ES
-
-        // LO QUE SE DICE: base + ventas - gastos - digitales aprobados
-        // Los pagos digitales (yape/plin/visa/pos/trans) restan porque no son efectivo físico.
         $digital_aprobado = $this->sumDigitalDeclarado($sesionId);
 
-        // Transferencias de saldo CONFIRMADAS aún no aplicadas a ningún cuadre de esta caja:
-        // el efectivo que sale hacia otra caja resta de "lo que se dice" (caja origen) y el
-        // que entra suma (caja destino). El efectivo físico ya refleja el traslado, así que
-        // esto evita un FALTANTE/SOBRANTE falso por el monto transferido. Cada una se aplica
-        // al primer cuadre que se calcule para esta caja después de confirmarse (hoy o
-        // cualquier día futuro), y queda marcada para no aplicarse dos veces.
+        // Transferencias/retiros/ingresos CONFIRMADOS aún no aplicados a ningún cuadre de esta
+        // caja: se marcan como aplicados a este lado para que el siguiente cuadre no los
+        // vuelva a contar. Su efecto en "lo que se dice" lo calcula recalcularDiferenciaCompleta()
+        // más abajo -- no se recalcula a mano acá, porque esa es la única función que también
+        // conoce ajuste_esperado/correccion_venta/rectificacion_cuadre ya aplicados a esta
+        // sesión (ej. un vale de regularización): calcularlo aparte, como antes, los borraba
+        // sin querer cada vez que se reintentaba el cierre (botón "Actualizar").
         $transferenciasPendientes = $this->getTransferenciasPendientesAplicar((int)$sesion['caja_id'], $sesionId);
-        $transferenciasNetas = array_sum(array_column($transferenciasPendientes, 'efecto'));
+        $retirosPendientes        = $this->getRetirosPendientesAplicar((int)$sesion['caja_id'], $sesionId);
+        $ingresosPendientes       = $this->getIngresosPendientesAplicar((int)$sesion['caja_id'], $sesionId);
 
-        // Retiros de efectivo registrados por el admin para depósito a Grupo KGyR,
-        // pendientes de aplicar al cuadre de esta caja: restan de "lo que se dice"
-        // porque el efectivo físico ya salió de la caja. Se marcan como aplicados
-        // al primer cuadre que se calcule para esta caja después de registrarse.
-        $retirosPendientes = $this->getRetirosPendientesAplicar((int)$sesion['caja_id'], $sesionId);
-        $retirosNetos = array_sum(array_column($retirosPendientes, 'monto'));
-
-        $ingresosPendientes = $this->getIngresosPendientesAplicar((int)$sesion['caja_id'], $sesionId);
-        $ingresosNetos = array_sum(array_column($ingresosPendientes, 'monto'));
-
-        $total_esperado   = round($saldo_inicial + $ventas - $total_gastos - $digital_aprobado + $transferenciasNetas - $retirosNetos + $ingresosNetos, 2);
-
-        // Diferencia: LO QUE ES − LO QUE SE DICE
-        $total_contado = $efectivo_fisico;
-        $diferencia    = round($total_contado - $total_esperado, 2);
-
-        $resultado = abs($diferencia) < 0.01 ? 'CONSISTENTE'
-                   : ($diferencia > 0 ? 'SOBRANTE' : 'FALTANTE');
-
-        // Actualizar detalle_cuadre
+        // Lo que sí es responsabilidad exclusiva de este cierre (conteo/ventas/gastos).
         $this->db->prepare(
             "UPDATE detalle_cuadre SET
                 total_contado_general  = :tco,
                 total_ventas_sistema   = :ven,
-                total_gastos_sistema   = :gas,
-                total_esperado_sistema = :esp,
-                diferencia             = :dif,
-                resultado_cuadre       = :res
+                total_gastos_sistema   = :gas
              WHERE sesion_id = :sid"
         )->execute([
-            'tco' => $total_contado,
+            'tco' => $efectivo_fisico,
             'ven' => $ventas,
             'gas' => $total_gastos,
-            'esp' => $total_esperado,
-            'dif' => $diferencia,
-            'res' => $resultado,
             'sid' => $sesionId,
         ]);
 
-        // Cambiar estado → CERRADA
+        // Cambiar estado → CERRADA. saldo_final_sistema/diferencia_final los deja
+        // recalcularDiferenciaCompleta() más abajo, ya con todo marcado como aplicado.
         $this->db->prepare(
-            "UPDATE sesion_caja SET
-                estado = 'CERRADA',
-                saldo_final_sistema = :esp,
-                saldo_final_contado = :con,
-                diferencia_final    = :dif
-             WHERE id_sesion = :sid"
-        )->execute([
-            'esp' => $total_esperado,
-            'con' => $total_contado,
-            'dif' => $diferencia,
-            'sid' => $sesionId,
-        ]);
+            "UPDATE sesion_caja SET estado = 'CERRADA', saldo_final_contado = :con WHERE id_sesion = :sid"
+        )->execute(['con' => $efectivo_fisico, 'sid' => $sesionId]);
 
         // Marcar las transferencias como aplicadas en este lado, para que no se vuelvan
         // a contar en el siguiente cuadre de esta caja.
@@ -1930,20 +1895,25 @@ class CajaRepository
                      ->execute(['sid' => $sesionId, 'iid' => $ig['id']]);
         }
 
+        // Cálculo completo y autoritativo de total_esperado_sistema/diferencia/resultado_cuadre
+        // (detalle_cuadre) y saldo_final_sistema/diferencia_final (sesion_caja).
+        $this->recalcularDiferenciaCompleta($sesionId);
+
+        $dcFinal = $this->db->prepare("SELECT * FROM detalle_cuadre WHERE sesion_id = :sid");
+        $dcFinal->execute(['sid' => $sesionId]);
+        $detalleFinal = $dcFinal->fetch() ?? [];
+
         return [
             'saldo_inicial'      => $saldo_inicial,
             'total_ventas'       => $ventas,
             'total_gastos'       => $total_gastos,
-            'total_esperado'     => $total_esperado,
+            'total_esperado'     => (float)($detalleFinal['total_esperado_sistema'] ?? 0),
             'efectivo_fisico'    => $efectivo_fisico,
             'digital_aprobado'   => $digital_aprobado,
-            'transferencias_netas' => $transferenciasNetas,
-            'retiros_netos'      => $retirosNetos,
-            'ingresos_netos'     => $ingresosNetos,
-            'total_contado'      => $total_contado,
-            'diferencia'         => $diferencia,
-            'resultado'          => $resultado,
-            'saldo_proximo_dia'  => (float)($detalle['saldo_proximo_dia'] ?? 0),
+            'total_contado'      => $efectivo_fisico,
+            'diferencia'         => (float)($detalleFinal['diferencia'] ?? 0),
+            'resultado'          => $detalleFinal['resultado_cuadre'] ?? '',
+            'saldo_proximo_dia'  => (float)($detalleFinal['saldo_proximo_dia'] ?? 0),
         ];
     }
 
