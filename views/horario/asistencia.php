@@ -266,7 +266,7 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
                     <span style="font-size:.68rem;font-weight:800;color:<?= $medalColor($i) ?>;width:18px;text-align:center;flex-shrink:0;"><?= $i+1 ?></span>
                     <span style="font-size:.78rem;color:#1e293b;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?= htmlspecialchars($m['nombres']) ?>"><?= htmlspecialchars($nombre1($m['nombres'])) ?></span>
                     <span style="font-size:.65rem;color:#94a3b8;white-space:nowrap;"><?= htmlspecialchars($m['roles']) ?></span>
-                    <span style="font-size:.78rem;font-weight:700;white-space:nowrap;color:<?= $colorPctRojos($pctMod) ?>;"><?= $m['turnos_modificados'] ?>/<?= $m['turnos_totales'] ?></span>
+                    <span style="font-size:.78rem;font-weight:700;white-space:nowrap;color:<?= $colorPctRojos($pctMod) ?>;"><?= number_format($pctMod, 1) ?>%</span>
                 </div>
                 <?php endforeach; ?>
             </div>
