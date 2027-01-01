@@ -1513,6 +1513,26 @@ class HorarioRepository
         $stmtC->execute(['desde'=>$fechaDesde,'hasta'=>$fechaHasta]);
         $topCaj = $stmtC->fetchAll();
 
+        // ── Top 10 · más turnos en cuadres modificados (cajeras y vendedoras) ──
+        $stmtM = $this->db->prepare(
+            "SELECT p.nombres,
+                    GROUP_CONCAT(DISTINCT hr.rol_codigo ORDER BY hr.rol_codigo SEPARATOR '/') AS roles,
+                    COUNT(DISTINCT hr.sesion_caja_id) AS turnos_totales,
+                    COUNT(DISTINCT CASE WHEN ac.sesion_id IS NOT NULL THEN hr.sesion_caja_id END) AS turnos_modificados,
+                    ROUND(100 * COUNT(DISTINCT CASE WHEN ac.sesion_id IS NOT NULL THEN hr.sesion_caja_id END)
+                          / COUNT(DISTINCT hr.sesion_caja_id), 1) AS pct_modificados
+             FROM horario_rendimiento hr
+             INNER JOIN postulante p ON p.id_postulante = hr.postulante_id
+             LEFT JOIN (SELECT DISTINCT sesion_id FROM auditoria_cuadre) ac ON ac.sesion_id = hr.sesion_caja_id
+             WHERE hr.fecha BETWEEN :desde AND :hasta
+             GROUP BY hr.postulante_id, p.nombres
+             HAVING COUNT(DISTINCT hr.sesion_caja_id) >= 10 AND turnos_modificados > 0
+             ORDER BY turnos_modificados DESC, pct_modificados DESC
+             LIMIT 10"
+        );
+        $stmtM->execute(['desde'=>$fechaDesde,'hasta'=>$fechaHasta]);
+        $topModificados = $stmtM->fetchAll();
+
         // ── Puesto del usuario en su rol principal ────────────
         $puestoPropio = null;
         $rolPropio    = null;
@@ -1547,7 +1567,7 @@ class HorarioRepository
             $puestoPropio = (int)$s->fetchColumn();
         }
 
-        return compact('personal','topVend','topCaj','puestoPropio','rolPropio');
+        return compact('personal','topVend','topCaj','topModificados','puestoPropio','rolPropio');
     }
 
     /** Reporte de asistencia según horario: slots ocupados de fechas pasadas */
