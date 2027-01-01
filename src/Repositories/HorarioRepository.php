@@ -1513,7 +1513,7 @@ class HorarioRepository
         $stmtC->execute(['desde'=>$fechaDesde,'hasta'=>$fechaHasta]);
         $topCaj = $stmtC->fetchAll();
 
-        // ── Top 20 · más turnos en cuadres modificados (cajeras y vendedoras) ──
+        // ── Top 30 · más turnos en cuadres modificados (cajeras y vendedoras) ──
         $stmtM = $this->db->prepare(
             "SELECT p.nombres,
                     GROUP_CONCAT(DISTINCT hr.rol_codigo ORDER BY hr.rol_codigo SEPARATOR '/') AS roles,
@@ -1528,7 +1528,7 @@ class HorarioRepository
              GROUP BY hr.postulante_id, p.nombres
              HAVING COUNT(DISTINCT hr.sesion_caja_id) >= 10 AND turnos_modificados > 0
              ORDER BY turnos_modificados DESC, pct_modificados DESC
-             LIMIT 20"
+             LIMIT 30"
         );
         $stmtM->execute(['desde'=>$fechaDesde,'hasta'=>$fechaHasta]);
         $topModificados = $stmtM->fetchAll();
