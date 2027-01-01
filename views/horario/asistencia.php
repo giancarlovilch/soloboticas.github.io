@@ -151,7 +151,7 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
 
     if ($tieneVend || $tieneCaj || !empty($tV) || !empty($tC)):
     ?>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:.75rem;">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem;">
 
         <?php
         // Helper para filas de stat
@@ -246,23 +246,33 @@ $colores = [2 => '#0097A7', 3 => '#5b21b6', 4 => '#d97706'];
             <?php endforeach; endif; ?>
         </div>
 
-        <!-- Top 10 · más cuadres modificados (cajeras y vendedoras) -->
-        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:.9rem 1rem;">
-            <div style="font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;margin-bottom:.7rem;">
-                ⚠ Top 10 · Cuadres modificados
-            </div>
-            <?php if (empty($tM)): ?>
-            <p style="font-size:.75rem;color:#94a3b8;margin:0;">Sin datos.</p>
-            <?php else: foreach ($tM as $i => $m): $pctMod = (float)($m['pct_modificados'] ?? 0); ?>
-            <div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.28rem;<?= $i<count($tM)-1?'border-bottom:1px solid #f8fafc;padding-bottom:.28rem;':'' ?>">
-                <span style="font-size:.68rem;font-weight:800;color:<?= $medalColor($i) ?>;width:16px;text-align:center;flex-shrink:0;"><?= $i+1 ?></span>
-                <span style="font-size:.73rem;color:#1e293b;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?= htmlspecialchars($m['nombres']) ?>"><?= htmlspecialchars($nombre1($m['nombres'])) ?></span>
-                <span style="font-size:.6rem;color:#94a3b8;white-space:nowrap;"><?= htmlspecialchars($m['roles']) ?></span>
-                <span style="font-size:.73rem;font-weight:700;white-space:nowrap;color:<?= $colorPctRojos($pctMod) ?>;"><?= $m['turnos_modificados'] ?>/<?= $m['turnos_totales'] ?></span>
-            </div>
-            <?php endforeach; endif; ?>
-        </div>
+    </div>
 
+    <!-- Top 20 · más cuadres modificados (cajeras y vendedoras) -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:.9rem 1rem;margin-top:.75rem;">
+        <div style="font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;margin-bottom:.7rem;">
+            ⚠ Top 20 · Cuadres modificados
+        </div>
+        <?php if (empty($tM)): ?>
+        <p style="font-size:.75rem;color:#94a3b8;margin:0;">Sin datos.</p>
+        <?php else:
+            $tMCols = array_chunk($tM, 10);
+        ?>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+            <?php foreach ($tMCols as $col => $tMCol): ?>
+            <div>
+                <?php foreach ($tMCol as $j => $m): $i = $col*10 + $j; $pctMod = (float)($m['pct_modificados'] ?? 0); ?>
+                <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.3rem;<?= $j<count($tMCol)-1?'border-bottom:1px solid #f8fafc;padding-bottom:.3rem;':'' ?>">
+                    <span style="font-size:.68rem;font-weight:800;color:<?= $medalColor($i) ?>;width:18px;text-align:center;flex-shrink:0;"><?= $i+1 ?></span>
+                    <span style="font-size:.78rem;color:#1e293b;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="<?= htmlspecialchars($m['nombres']) ?>"><?= htmlspecialchars($nombre1($m['nombres'])) ?></span>
+                    <span style="font-size:.65rem;color:#94a3b8;white-space:nowrap;"><?= htmlspecialchars($m['roles']) ?></span>
+                    <span style="font-size:.78rem;font-weight:700;white-space:nowrap;color:<?= $colorPctRojos($pctMod) ?>;"><?= $m['turnos_modificados'] ?>/<?= $m['turnos_totales'] ?></span>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
     </div>
     <?php endif; ?>
 
